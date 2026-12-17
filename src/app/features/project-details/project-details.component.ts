@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   HostListener,
   inject,
   OnDestroy,
@@ -126,6 +127,35 @@ export class ProjectDetailsComponent implements OnInit, OnDestroy {
   protected readonly ctrl = primaryModifierLabel();
   protected readonly isCursorHidden = signal(false);
   protected readonly isYomitanEnabled = signal(false);
+  protected readonly subtitleListOpen = signal(false);
+  protected readonly subtitleListItems = computed(() =>
+    this.clipsStateService.clips()
+      .filter(clip => clip.hasSubtitle)
+      .map(clip => ({
+        id: clip.id,
+        startTime: clip.startTime,
+        timeLabel: formatSubtitleListTime(clip.startTime),
+        text: subtitleListText(clip)
+      }))
+  );
+  protected readonly currentSubtitleId = computed(() => {
+    const clip = this.clipsStateService.currentClip();
+    return clip?.hasSubtitle ? clip.id : null;
+  });
+  private readonly subtitleListContainer = viewChild<ElementRef<HTMLElement>>('subtitleList');
+  private readonly scrollSubtitleList = effect(() => {
+    const open = this.subtitleListOpen();
+    const id = this.currentSubtitleId();
+    const container = this.subtitleListContainer();
+    if (!open || !id || !container) {
+      return;
+    }
+
+    untracked(() => {
+      const row = container.nativeElement.querySelector(`[data-clip-id="${CSS.escape(id)}"]`);
+      row?.scrollIntoView({block: 'nearest'});
+    });
+  });
   protected readonly subtitlesAtCurrentTime = computed(() => this.clipsStateService.subtitlesAtCurrentTime());
   protected readonly modeOptions = [
     {label: 'Study', value: false, icon: 'fa-solid fa-graduation-cap'},
@@ -776,6 +806,14 @@ export class ProjectDetailsComponent implements OnInit, OnDestroy {
 
   toggleSubtitlesVisible(): void {
     this.actionService.dispatch(KeyboardAction.ToggleSubtitles);
+  }
+
+  toggleSubtitleList(): void {
+    this.subtitleListOpen.update(open => !open);
+  }
+
+  jumpToSubtitle(startTime: number): void {
+    this.videoStateService.seekAbsolute(startTime);
   }
 
   toggleTimeline(): void {
@@ -1752,4 +1790,26 @@ export class ProjectDetailsComponent implements OnInit, OnDestroy {
       }
     });
   }
+}
+
+function formatSubtitleListTime(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(secs).padStart(2, '0');
+  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+function subtitleListText(clip: VideoClip): string {
+  if (clip.parts?.length) {
+    return clip.parts.map(part => part.text.trim()).filter(Boolean).join('\n');
+  }
+
+  if (!clip.text) {
+    return '';
+  }
+
+  return clip.text.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').trim();
 }

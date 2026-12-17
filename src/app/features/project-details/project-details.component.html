@@ -11,25 +11,46 @@
 }
 
 <div class="content-wrapper">
-  <div class="video-area"
-       [class.hide-cursor]="isCursorHidden()"
-       (mousemove)="resetCursorVisibility()"
-       (mousedown)="resetCursorVisibility()"
-       (mouseleave)="onVideoMouseLeave()"
-       (click)="onVideoAreaClick()">
-    <app-video-controller #videoController (ready)="onPlayerReady()"/>
-    <app-subtitles-overlay [currentClip]="clipsStateService.currentClipForAllTracks()"
-                           [isYomitanEnabled]="isYomitanEnabled()"
-                           [rawAssContent]="scopedAssContent()"
-                           [videoWidth]="project()?.videoWidth"
-                           [videoHeight]="project()?.videoHeight"
-                           [videoContainerElement]="videoController.videoContainerElement()"
-                           [isContextMenuOpen]="isAnyContextMenuOpen()"
-                           (noteRequest)="onAddNoteRequest($event)"
-                           (contextMenuRequested)="onSubtitlesContextMenu($event)"
-                           (closeContextMenu)="hideAllOverlays()"
-                           (popupShown)="onSubtitlePopupShown()"
-                           (defaultActionRequested)="onDefaultAction($event)"/>
+  <div class="player-stage">
+    <div class="video-area"
+         [class.hide-cursor]="isCursorHidden()"
+         (mousemove)="resetCursorVisibility()"
+         (mousedown)="resetCursorVisibility()"
+         (mouseleave)="onVideoMouseLeave()"
+         (click)="onVideoAreaClick()">
+      <app-video-controller #videoController (ready)="onPlayerReady()"/>
+      <app-subtitles-overlay [currentClip]="clipsStateService.currentClipForAllTracks()"
+                             [isYomitanEnabled]="isYomitanEnabled()"
+                             [rawAssContent]="scopedAssContent()"
+                             [videoWidth]="project()?.videoWidth"
+                             [videoHeight]="project()?.videoHeight"
+                             [videoContainerElement]="videoController.videoContainerElement()"
+                             [isContextMenuOpen]="isAnyContextMenuOpen()"
+                             (noteRequest)="onAddNoteRequest($event)"
+                             (contextMenuRequested)="onSubtitlesContextMenu($event)"
+                             (closeContextMenu)="hideAllOverlays()"
+                             (popupShown)="onSubtitlePopupShown()"
+                             (defaultActionRequested)="onDefaultAction($event)"/>
+    </div>
+
+    @if (subtitleListOpen()) {
+      <aside #subtitleList class="subtitle-list">
+        @if (subtitleListItems().length === 0) {
+          <div class="subtitle-list-empty">No subtitles on this track</div>
+        } @else {
+          @for (item of subtitleListItems(); track item.id) {
+            <button type="button"
+                    class="subtitle-list-item"
+                    [class.is-current]="item.id === currentSubtitleId()"
+                    [attr.data-clip-id]="item.id"
+                    (click)="jumpToSubtitle(item.startTime)">
+              <span class="subtitle-list-time">{{ item.timeLabel }}</span>
+              <span class="subtitle-list-text">{{ item.text || '…' }}</span>
+            </button>
+          }
+        }
+      </aside>
+    }
   </div>
 
   <div class="toolbar">
@@ -228,6 +249,15 @@
       <p-button icon="{{subtitlesVisible ? 'fa-solid' : 'fa-regular'}} fa-closed-captioning"
                 [pTooltip]="(subtitlesVisible ? 'Hide subtitles' : 'Show subtitles') + ' (C)'"
                 (onClick)="toggleSubtitlesVisible()"
+                tooltipPosition="left"
+                severity="secondary"/>
+
+      @let listOpen = subtitleListOpen();
+      <p-button icon="fa-solid fa-list"
+                [class.active-icon]="listOpen"
+                [pTooltip]="listOpen ? 'Hide subtitle list' : 'Show subtitle list'"
+                tooltipStyleClass="tooltip-one-line"
+                (onClick)="toggleSubtitleList()"
                 tooltipPosition="left"
                 severity="secondary"/>
 
