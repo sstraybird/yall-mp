@@ -152,8 +152,16 @@ export class ProjectDetailsComponent implements OnInit, OnDestroy {
     }
 
     untracked(() => {
-      const row = container.nativeElement.querySelector(`[data-clip-id="${CSS.escape(id)}"]`);
-      row?.scrollIntoView({block: 'nearest'});
+      const list = container.nativeElement;
+      const row = list.querySelector(`[data-clip-id="${CSS.escape(id)}"]`);
+      if (!(row instanceof HTMLElement)) {
+        return;
+      }
+      const listRect = list.getBoundingClientRect();
+      const rowRect = row.getBoundingClientRect();
+      const rowMid = rowRect.top + rowRect.height / 2;
+      const viewMid = listRect.top + listRect.height / 2;
+      list.scrollTop += rowMid - viewMid;
     });
   });
   protected readonly subtitlesAtCurrentTime = computed(() => this.clipsStateService.subtitlesAtCurrentTime());
